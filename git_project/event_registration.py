@@ -1,3 +1,6 @@
+import os, csv
+
+
 class Attendee:
     total_registered = 0
     
@@ -32,7 +35,7 @@ class Session:
         if not self.is_full():
             if attendee.email not in self.attendees:
                 self.attendees.append(attendee.email)
-                return True
+                return f"{attendee.name} was added succesfully"
             else:
                 print(f"{attendee} is already registered for {self.title}")
                 return False
@@ -50,110 +53,148 @@ class Session:
 
 
 def collect_input(prompt, numeric=False):
-    entry = input(f"{prompt}: ")
+    entry = input(f"{prompt}: ").strip()
     while numeric:
         return int(entry) if entry.isdigit() else collect_input(prompt, True)
     return entry
 
+def pretty_header(title, length):
+    return f"\n{length*"-"} {title} {length*"-"}"
+
+
+def save_attendees(attendees, filename='attendees.csv'):
+    with open(filename, mode='w', newline='', encoding='utf-8') as file:
+        writer = csv.DictWriter(file, fieldnames=['Email', 'Name', 'Phone', 'Ticket'])
+        writer.writeheader()
+        rows = [{"Email": email, "Name": attendee.name, 
+                 "Phone": attendee.phone, "Ticket": attendee.ticket_type} for email, attendee in attendees.items()]
+        writer.writerows(rows)
+
+
 
 def register_attendees():
-    print(f"\n{7*"-"} Register Attendee {7*"-"}")
-    email = collect_input("enter email")
+    print(pretty_header("😎 Register Attendee",7))
+    email = collect_input("Enter email")
     if email not in attendees.keys():
-        name, phone, ticket_type = [collect_input(f"enter {field}", val) for field, val in [('name', 0), ('phone', True), ('ticket_type',0)]]
+        name, phone, ticket_type = [collect_input(f"Enter {field}", val) for field, val in [('name', 0), ('phone', True), ('ticket_type',0)]]
         attendees[email] = Attendee(name, email, phone, ticket_type)
-        print(f"Success: {name} is now registered")
+        save_attendees(attendees)
+        print(f"✅ Success: {name} is now registered")
     else: 
-        print(f"{email} already exist")
-        more_input = collect_input("\nRegister another attendee? (Type 'y' to proceed or 'n' to cancel)")
-        return register_attendees() if more_input.lower() == "y" else menu()
+        print(f"ℹ️  {email} already exist")
+    more_input = collect_input("\nRegister another attendee? (Type 'y' to proceed or anything else to cancel)")
+    return register_attendees() if more_input.lower() == "y" else start_program()
 
 
 def sign_up_for_session():
-    print(f"\n{7*"-"} Sign up for a Session {7*"-"}")
+    print(pretty_header("➕ Sign up for a Session",7))
 
-    session_title = collect_input("enter session title")
+    session_title = collect_input("Enter session title")
     if session_title in sessions.keys():
-        email = collect_input("enter attendee email")
-        if email in attendees.keys():
+        email = collect_input("Enter attendee email")
+        if email in attendees.keys() and email not in sessions[session_title].attendees:
             sessions[session_title].add_attendee(attendees[email])
-            print(f"Success: {attendees[email].name} signed up for {session_title} ")
+            print(f"✅ Success: {attendees[email].name} signed up for {session_title} ")
+        elif email in sessions[session_title].attendees:
+            print(f"ℹ️  {attendees[email].name} already signed up for {session_title}")
         else:
-            print(f"Error: {email} not found")
+            print(f"ℹ️  Error: {email} not found")
     else: 
         print(f" Error: No {session_title} session exist")
-    more_input = collect_input("\nSign up for another session? (Type 'y' to proceed or 'n' to cancel)")
-    return sign_up_for_session() if more_input.lower() == "y" else menu()
+    more_input = collect_input("\nSign up for another session? (Type 'y' to proceed or anything else to cancel)")
+    return sign_up_for_session() if more_input.lower() == "y" else start_program()
 
 
 def search_attendee():
-    name_email = collect_input("enter attendee name or email")
+    print(pretty_header("🔎 Search for an Attendee",7))
+    attendee_name = [obj.name.lower() for obj in attendees.values()]
+
+    name_email = collect_input("Enter name or email")
     if name_email in attendees.keys():
-        print(f"{attendees[name_email].to_dict()}")
-    elif name_email in [obj.name for obj in attendees.values()]:
-        for obj in attendees.values():
-            if obj.name == name_email:
-                print(f"{obj.to_dict()}")
+        print(attendees.get(name_email).to_dict())
+    elif any(name_email.lower() in name for name in attendee_name): 
+        matched = [obj.to_dict() for obj in attendees.values() if name_email.casefold() in obj.name.casefold()]
+        print(f"{pretty_header(f"-> Found {len(matched)} record(s) <-",5)}")
+        for match in matched: print(match)
     else:
-        print(f"{name_email} not found")
-    more_input = collect_input("\nSearch another attendee? (Type 'y' to proceed or 'n' to cancel)")
-    return search_attendee() if more_input.lower() == "y" else menu()
+        print(f"ℹ️  {name_email} not found")
+    more_input = collect_input("\nSearch another attendee? (Type 'y' to proceed or anything else to cancel)")
+    return search_attendee() if more_input.lower() == "y" else start_program()
 
 
 
 def find_attendee_sessions():
-    print(f"\n{7*"-"} Find Attendee Sessions {7*"-"}")
+    print(pretty_header("👀 Find Attendee Sessions",7))
     
-    email = collect_input("enter attendee email")
+    email = collect_input("Enter attendee email")
     if email in attendees.keys():
         print([session for session, obj in sessions.items() if email in obj.attendees])
     else:
-        print(f"{email} not found")
-    more_input = collect_input("\nFind sessions for another attendee? (Type 'y' to proceed or 'n' to cancel)")
-    return find_attendee_sessions() if more_input.lower() == "y" else menu()
+        print(f"ℹ️  {email} not found")
+    more_input = collect_input("\nFind sessions for another attendee? (Type 'y' to proceed or anything else to cancel)")
+    return find_attendee_sessions() if more_input.lower() == "y" else start_program()
+
+
 
 def event_summary():
-    print(f"\n{7*"-"} All Events Summary {7*"-"}")
+    print(pretty_header("ℹ️  All Upcoming Events",7))
     for session, obj in sessions.items():
-        print(f"session: {session} \ntitle: {obj.title} \nspeaker: {obj.speaker}")
-        print(f"enrolment: {"FULL" if obj.is_full() else str(len(obj.attendees))+"/"+str(obj.capacity)}")
-        print(f"total registered for {session}: {len(obj.attendees)}")
-        registered_vip = [email for email in obj.attendees if attendees[email].ticket_type.lower() == "vip"]
-    print(f"Total Registered Attendees: {Attendee.total_registered}")
+        print(f"\n{f"Session:":<17} {session} \n{f"Speaker:":<17} {obj.speaker}")
+        print(f"{f"Enrolment:":<17} {"FULL" if obj.is_full() else f"{len(obj.attendees)} / {(obj.capacity)}"}")
+        print(f"{f"Total registered:":<17} {len(obj.attendees)} \n<-{30*'-'}->")
+        registered_vip = [obj for obj in attendees.values() if obj.ticket_type.lower() == "vip"]
+    print(f"\nTotal Registered Attendees: {Attendee.total_registered}")
     print(f"Total VIP Registered: {len(registered_vip)}")
+
+    more_input = collect_input("\nReturn to main menu? (Type 'y' to proceed or anything else to cancel)")
+    return start_program() if more_input.lower() == "y" else exit()
+
+
+
+def load_attendees(filename='attendees.csv'):
+    saved_attendees = {}
+    try:
+        with open(filename, newline='', encoding='utf-8') as file:
+            reader = csv.DictReader(file)
+            for row in reader:
+                email, name, phone, ticket = row['Email'], row['Name'], row['Phone'], row['Ticket']
+                saved_attendees[email] = Attendee(name, email, phone, ticket)
+    except FileNotFoundError():
+        return {}
+    else:
+        return saved_attendees
+    finally:
+        print(f"Successfully loaded attendees!")
+
+
+def menu_action(func):
+    return func()
+
+def start_program():
+    menu_item = {'Register Attendee': register_attendees, 
+                    'Sign up for Session': sign_up_for_session, 
+                    'Search Attendee': search_attendee,
+                    'Find Attendee Sessions': find_attendee_sessions, 
+                    'View Event Summary': event_summary}
+    menu_list = [label for label in menu_item.keys()]
+
+    print(f"\n💁🏽‍♀️  Welcome To Lagos Event Tech Fair 2026 \n{'-'*44}")
+    for index, key in enumerate(menu_list):
+        print(f"Enter '{index}' -> {key}")
+    print("\nOR Enter any other number to cancel")
+
     
-
-def menu():
-    while True:
-        menu = ['Register Attendee', 'Sign up for Session', 'Search Attendee', 'Find Attendee Sessions', 'Event Summary']
-
-        print(f"\nWelcome To Lagos Event Tech Fair 2026")
-        for index, item in enumerate(menu):
-            print(f"Enter '{index}' to {item}")
-        print("Enter any other key to cancel")
-
-        user_selects = collect_input("\nEnter a number", True)
-
-        if user_selects == 0:
-            register_attendees()
-        elif user_selects == 1:
-            sign_up_for_session()
-        elif user_selects == 2:
-            search_attendee()
-        elif user_selects == 3:
-            find_attendee_sessions()
-        elif user_selects == 4:
-            event_summary()
-        else:
-            exit()
+    user_selects = collect_input("\nSelect an action", True)
+    if user_selects < len(menu_list):
+        return menu_action(menu_item.get(menu_list[user_selects])) 
+    else: 
+        exit()
 
 
 
 if __name__ == "__main__":
-    all_sessions = [Session('Data Science', 'Ayyub', 25), Session('Intro to AI', 'Peter B', 30)]
-    attendees = {}
+    all_sessions = [Session('Data Science', 'Ayyub', 5), Session('Intro to AI', 'Peter B', 10)]
+    attendees = load_attendees() if os.path.exists("attendees.csv") else {}
     sessions = {session.title:session for session in all_sessions}
 
-    menu()
-
-
+    print(start_program())
